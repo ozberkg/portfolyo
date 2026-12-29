@@ -181,7 +181,8 @@ h1 span{display:inline-block;overflow:hidden;padding:.24em .04em .05em 0;margin:
 .uc-sayi{grid-template-columns:repeat(3,auto);justify-content:space-between;margin-bottom:clamp(48px,6vw,96px)}
 
 .iki-plan{display:grid;grid-template-columns:1fr 1fr;gap:clamp(28px,5vw,96px)}.iki-plan h2{margin:.7em 0 .5em}.iki-plan figure img{height:clamp(420px,58vw,1000px);object-fit:contain;object-position:0 50%}
-.selcuk{overflow:clip;padding-bottom:0}.selcuk-r{margin:-4vw calc(var(--k)*-1) -6%;width:112vw}.selcuk-r img{width:100%}
+.selcuk{overflow:clip;padding-bottom:0}/* yerlesim gorselin soldan %6'sinda baslar, sag kenarda biter; sag alttaki bos kose kirpilir */
+.selcuk-r{margin:-2vw calc(var(--k)*-1) -6% calc(var(--k)*-1 - 3vw)}.selcuk-r img{width:100%;aspect-ratio:2560/1318;object-fit:cover;object-position:0 0}
 .tam+.ikili{margin-top:clamp(36px,5vw,88px)}.tasma{overflow:clip}.parcalar{position:relative;aspect-ratio:420/250}.parcalar figure{position:absolute;width:56%;will-change:transform}.parcalar figure:nth-child(1){left:-8%;top:-4%}.parcalar figure:nth-child(2){left:22%;top:20%}.parcalar figure:nth-child(3){left:53%;top:46%}
 .parcalar figcaption{position:absolute;left:16%;bottom:2%;width:15em;margin:0}.parcalar figure:nth-child(3) figcaption{left:56%;bottom:6%}.parcalar .buyut:hover{filter:none}
 .tamgor{height:100vh;overflow:hidden}.tamgor img{width:100%;height:100%;object-fit:cover;will-change:transform}
@@ -247,7 +248,7 @@ dialog[open]{opacity:1}@starting-style{dialog[open]{opacity:0}}dialog::backdrop{
 .tez-yelpaze{order:2}.dortlu{gap:28px 20px}
 .donati-iz{grid-template-columns:1fr 1fr}.donati-iz>div{grid-column:1/-1}
 .erisim-b>div{grid-template-columns:1fr auto}.erisim-b .cubuk{grid-column:1/-1;order:3}.cubuk i{padding:.5em .3em;font-size:.72em}
-.iki-plan figure img{height:auto}.selcuk-r{width:190vw;margin-left:-45vw;margin-top:10px}
+.iki-plan figure img{height:auto}.selcuk-r{margin-left:calc(var(--k)*-1 - 5vw);margin-top:24px}.js .ac{transition-duration:.6s}
 .parcalar{aspect-ratio:auto;display:grid;gap:12px}.parcalar figure,.parcalar figure:nth-child(n){position:static;width:112%;margin-left:-6%}.parcalar figcaption,.parcalar figure:nth-child(n) figcaption{position:static;margin:4px 0 0 8%}
 .mozaik,.mozaik.dort,.mozaik:not(.dort){grid-template-columns:repeat(2,minmax(0,1fr))}.mozaik:not(.dort) figure:nth-child(n){grid-column:auto;aspect-ratio:16/10}.mozaik figure:first-child,.mozaik:not(.dort) figure:first-child{grid-column:1/-1;grid-row:auto}
 .esle{grid-template-columns:1fr 1fr;gap:12px}.esle-m{grid-column:1/-1}.nokta{width:26px;height:26px;margin:-13px;line-height:22px;font-size:12px}

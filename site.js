@@ -105,6 +105,11 @@
   const go = new IntersectionObserver(l => l.forEach(e => { if (e.isIntersecting) { e.target.classList.add("gor"); go.unobserve(e.target); } }), { rootMargin: "0px 0px -12% 0px" });
   $$("figure,.buyur,.tez-yelpaze").forEach(e => go.observe(e));
 
+  // Gorseller ekrana gelmeden dort ekran once istenir; kapali sekmelerdekiler sekme kutusuyla birlikte
+  const erken = k => (k.tagName === "IMG" ? [k] : $$("img", k)).forEach(i => { i.loading = "eager"; });
+  const onIzle = new IntersectionObserver(l => l.forEach(e => { if (e.isIntersecting) { erken(e.target); onIzle.unobserve(e.target); } }), { rootMargin: "400% 0px" });
+  const onBak = () => $$("main img[loading=lazy],.sekmeler").forEach(e => onIzle.observe(e));
+
   // Isler arasi gecis: hedefin rengi ekrani kaplar, sayfa altta yer degistirir
   const gecis = $("#gecis");
   async function git(id, ekle = true) {
@@ -130,7 +135,8 @@
   const menu = $("#menu");
   const koyuMu = r => { const n = parseInt(r.slice(1), 16); return (n >> 16) * .299 + (n >> 8 & 255) * .587 + (n & 255) * .114 < 140; };
   const menuRenk = r => { menu.style.setProperty("--mz", r); menu.style.setProperty("--my", koyuMu(r) ? "#fff" : "#000"); };
-  $("#menu-ac").onclick = () => { menuRenk("#000000"); menu.showModal(); };
+  // menu acilinca gidilebilecek islerin ilk gorselleri istenir
+  $("#menu-ac").onclick = () => { menuRenk("#000000"); menu.showModal(); $$("#menu li a").forEach(a => { const g = $(a.hash + " img"); if (g) erken(g); }); };
   $$("#menu li a").forEach(a => { a.onpointerenter = a.onfocus = () => menuRenk(a.dataset.renk); });
   $$("dialog .kapat").forEach(b => b.onclick = () => b.closest("dialog").close());
 
@@ -191,7 +197,7 @@
 
   // Acilis: yazi tipi ve harita acildiktan sonra baslar, boylece hareket sirasinda is yapilmaz
   Promise.race([Promise.all([document.fonts.load("700 80px Archivo", "Özberk GÜNERİ"), harita.decode()]).catch(() => {}), new Promise(r => setTimeout(r, 2500))])
-    .then(() => requestAnimationFrame(() => requestAnimationFrame(() => { kok.classList.add("hazir"); setTimeout(onYukle, 1600); })));
+    .then(() => requestAnimationFrame(() => requestAnimationFrame(() => { kok.classList.add("hazir"); onBak(); setTimeout(onYukle, 1600); })));
 
   olc(); boya(true);
   if (location.hash) { const h = document.getElementById(location.hash.slice(1)); if (h) requestAnimationFrame(() => { h.scrollIntoView({ behavior: "instant" }); y = scrollY; olc(); }); }
