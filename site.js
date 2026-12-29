@@ -5,11 +5,12 @@
 
   // Olculer: yerlesim degisince bir kez okunur, kaydirirken yalniz bu dizilere bakilir
   const renkler = $$("[data-zemin]"), olcekler = $$("section"), sahneler = $$(".sahne"), kayanlar = $$("[data-kay]"), yaklas = $(".yaklas");
-  const kapak = $(".kapak"), harita = $(".kapak-harita"), kapakAd = $(".kapak-ad"), golge = $(".golge"), cadde = $(".cadde"), serit = $(".cadde-s"), metre = $(".cadde-m b");
+  const kapak = $(".kapak"), harita = $(".kapak-harita"), kapakAd = $(".kapak-ad"), golge = $(".golge"), cadde = $(".cadde"), serit = $(".cadde-s"), olcum = $$(".cadde-o div").map(e => [...e.children]);
+  const yatay = $(".yatay"), yatayR = $(".yatay-r"), yatayD = $(".yatay-d"), yatayAd = $$(".yatay-ad li"), sabitle = matchMedia("(min-width:1001px) and (min-height:600px)"), bas = $("header").offsetHeight;
   let vh = innerHeight, vw = innerWidth, yer = new Map(), son = {}, y = scrollY;
   const olc = () => {
     vh = innerHeight; vw = document.documentElement.clientWidth;
-    for (const e of [...renkler, ...kayanlar, yaklas.parentElement, kapak, cadde]) {
+    for (const e of [...renkler, ...kayanlar, yaklas.parentElement, kapak, cadde, yatay]) {
       const t = e.style.transform; e.style.transform = "none";
       const r = e.getBoundingClientRect(); yer.set(e, [r.top + scrollY, r.height]); e.style.transform = t;
     }
@@ -52,7 +53,7 @@
   function boya(sert) {
     const cizgi = scrollY + vh * .55;
     let e = renkler[0];
-    for (const r of renkler) { const [t, h] = yer.get(r), c = vw <= 800 && r.dataset.kat && r.closest(".gezi") ? scrollY + vh * .93 : cizgi; if (t <= c && t + h > c) e = r; }
+    for (const r of renkler) { const [t] = yer.get(r), c = vw <= 800 && r.dataset.kat && r.closest(".gezi") ? scrollY + vh * .93 : r.classList.contains("sabit") ? scrollY + bas / 2 : cizgi; if (t <= c) e = r; }
     if (e !== son.renk) {
       son.renk = e;
       if (sert) kok.style.transition = "none";
@@ -72,6 +73,8 @@
     ilerleme.style.setProperty("--ilerle", (scrollY / (kok.scrollHeight - vh)).toFixed(4));
   }
 
+  const yatayYaz = i => yatayAd.forEach((e, j) => e.classList.toggle("acik", i === j));
+  yatayD.addEventListener("scroll", () => { if (!sabitle.matches) yatayYaz(Math.round(yatayD.scrollLeft / Math.max(1, yatayD.scrollWidth - yatayD.clientWidth) * (yatayAd.length - 1))); }, { passive: true });
   function ciz() {
     // harita, kaydirma konumuna yumusakca yetisir; sayfanin kendi kaydirmasi degistirilmez
     if (y < kapak.offsetHeight) {
@@ -84,15 +87,24 @@
       if (Math.abs(u) < 1.6) e.style.transform = `translate3d(${e.closest(".parcalar") ? sinir(u, -1, 0) * -vw * e.dataset.kay * 1.1 : 0}px,${-u * vh * Math.abs(e.dataset.kay) * .8}px,0)`;
     }
     { const [t, h] = yer.get(yaklas.parentElement), u = sinir((y + vh - t) / (vh + h)); yaklas.style.transform = `scale(${1.28 - u * .28})`; }
+    if (sabitle.matches) {  // sektor paftalari: her pafta bir sure durur, sonra yana gecer
+      const [t, h] = yer.get(yatay), p = sinir((y + bas - t) / (h - vh)), n = yatayAd.length; let f = 0;
+      for (let k = 1; k < n; k++) { const x = sinir((p - k / n) / .2 + .5); f += x * x * (3 - 2 * x); }
+      yatayR.style.transform = `translate3d(${-f * 100 / n}%,0,0)`; yatayYaz(Math.round(f));
+    } else yatayR.style.transform = "";
     const [ct, ch] = yer.get(cadde), cp = sinir((y - ct) / (ch - vh));
     if (y + vh > ct && y < ct + ch) {
-      const w = serit.offsetWidth, h = serit.offsetHeight, u = sinir(cp / .74), z = sinir((cp - .78) / .2), zz = z * z * (3 - 2 * z);
-      let i = 1; while (i < EKSEN.length - 1 && EKSEN[i][2] < u) i++;
-      const a = EKSEN[i - 1], b = EKSEN[i], t = sinir((u - a[2]) / (b[2] - a[2]));
+      const w = serit.offsetWidth, h = serit.offsetHeight, s = sinir(cp / .74) * CADDE_BOY, z = sinir((cp - .78) / .2), zz = z * z * (3 - 2 * z);
+      let i = 1; while (i < EKSEN.length - 1 && EKSEN[i][2] < s) i++;
+      const a = EKSEN[i - 1], b = EKSEN[i], t = sinir((s - a[2]) / (b[2] - a[2])), q = t < .5 ? a : b;
       const x0 = karis(a[0], b[0], t) * w, y0 = karis(a[1], b[1], t) * h, k = karis(1, vw * .92 / w, zz);
       const mx = karis(x0, w / 2, zz), my = karis(y0, h / 2, zz);
-      serit.style.transform = `translate3d(${vw * .5 - mx * k}px,${vh * karis(.42, .4, zz) - my * k}px,0) scale(${k})`;
-      metre.textContent = Math.round(u * 1302).toLocaleString("tr-TR") + " m";
+      serit.style.transform = `translate3d(${vw * .5 - mx * k}px,${vh * karis(.38, .465, zz) - my * k}px,0) scale(${k})`;
+      serit.style.setProperty("--tk", 1 / k); cadde.classList.toggle("tum", zz > .5);
+      const m = x => x.toLocaleString("tr-TR") + " m";
+      (zz > .5 ? [["Tünel’den Taksim’e, tamamı", m(CADDE_BOY)], ["Bina kaplaması", "%56"], ["Ortanca cadde genişliği", "15,5 m"]]
+        : [["Tünel’den uzaklık", m(Math.round(s))], ["Bu kesimde bina kaplaması", "%" + q[3]], q[4] ? ["Bu kesimde cadde genişliği", m(q[4])] : ["Cadde genişliği ölçümü 50 m’den sonra başlar", "–"]])
+        .forEach((x, j) => x.forEach((v, l) => { if (olcum[j][l].textContent !== v) olcum[j][l].textContent = v; }));
     }
   }
   let is = 0;
@@ -105,10 +117,10 @@
   const go = new IntersectionObserver(l => l.forEach(e => { if (e.isIntersecting) { e.target.classList.add("gor"); go.unobserve(e.target); } }), { rootMargin: "0px 0px -12% 0px" });
   $$("figure,.buyur,.tez-yelpaze").forEach(e => go.observe(e));
 
-  // Gorseller ekrana gelmeden dort ekran once istenir; kapali sekmelerdekiler sekme kutusuyla birlikte
+  // Gorseller ekrana gelmeden dort ekran once istenir; yandaki paftalar seritle birlikte
   const erken = k => (k.tagName === "IMG" ? [k] : $$("img", k)).forEach(i => { i.loading = "eager"; });
   const onIzle = new IntersectionObserver(l => l.forEach(e => { if (e.isIntersecting) { erken(e.target); onIzle.unobserve(e.target); } }), { rootMargin: "400% 0px" });
-  const onBak = () => $$("main img[loading=lazy],.sekmeler").forEach(e => onIzle.observe(e));
+  const onBak = () => $$("main img[loading=lazy],.yatay-r").forEach(e => onIzle.observe(e));
 
   // Isler arasi gecis: hedefin rengi ekrani kaplar, sayfa altta yer degistirir
   const gecis = $("#gecis");
@@ -140,12 +152,6 @@
   $$("#menu li a").forEach(a => { a.onpointerenter = a.onfocus = () => menuRenk(a.dataset.renk); });
   $$("dialog .kapat").forEach(b => b.onclick = () => b.closest("dialog").close());
 
-  // Sekmeler
-  $$(".sekmeler").forEach(k => {
-    const t = $$("[role=tab]", k), p = $$("[role=tabpanel]", k);
-    const sec = i => { t.forEach((x, j) => { x.setAttribute("aria-selected", i === j); x.tabIndex = i === j ? 0 : -1; p[j].classList.toggle("acik", i === j); }); };
-    t.forEach((x, i) => { x.onclick = () => sec(i); x.onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { const j = (i + d + t.length) % t.length; sec(j); t[j].focus(); } }; });
-  });
   $$(".kars").forEach(k => { $("input", k).oninput = e => k.style.setProperty("--p", e.target.value + "%"); });
 
   // Plan ve modelde ayni yerler
