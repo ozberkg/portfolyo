@@ -3,8 +3,11 @@
   const $ = (q, k = document) => k.querySelector(q), $$ = (q, k = document) => [...k.querySelectorAll(q)];
   const sinir = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), karis = (a, b, t) => a + (b - a) * t, yumus = t => t * t * (3 - 2 * t);
   const sakin = matchMedia("(prefers-reduced-motion:reduce)").matches, tr = (x, n = 0) => x.toLocaleString("tr-TR", { minimumFractionDigits: n, maximumFractionDigits: n });
-  const veri = (e, ad, u = "veri") => window[ad] ? Promise.resolve(window[ad]) : window.VERI_AC ? VERI_AC(ad) : new Promise((r, j) => { const s = document.createElement("script"); s.src = e.dataset[u]; s.onload = () => r(window[ad]); s.onerror = j; document.head.append(s); });
-  const yaklas = (e, f) => new IntersectionObserver((l, g) => { if (l[0].isIntersecting) { g.disconnect(); f(); } }, { rootMargin: "200% 0px" }).observe(e);
+  // harita verisi gorsellerin onune alinir; indirme kesilirse iki kez daha denenir
+  const veri = (e, ad, u = "veri", kez = 0) => window[ad] ? Promise.resolve(window[ad]) : window.VERI_AC ? VERI_AC(ad) : new Promise((r, j) => { const s = document.createElement("script"); s.fetchPriority = "high"; s.src = e.dataset[u] + (kez ? "&" + Date.now() : ""); s.onload = () => window[ad] ? r(window[ad]) : j(new Error("veri eksik")); s.onerror = () => { s.remove(); if (kez > 1) j(new Error("veri inmedi")); else setTimeout(() => veri(e, ad, u, kez + 1).then(r, j), 1500 * (kez + 1)); }; document.head.append(s); });
+  // bolum acilana kadar haritanin yerinde bilgi, acilamazsa nedeni ve yeniden deneme dugmesi durur
+  const bekle = (e, f, yazi = "Harita yükleniyor", yer = "") => { const k = $(".su-h, .uc-h, .gy-h", e), b = document.createElement("p"); b.className = "bekle " + yer; b.setAttribute("role", "status"); b.textContent = yazi; k.append(b); f().then(() => b.remove(), h => { console.warn(h); b.innerHTML = (yer ? "Diğer mahalleler gelmedi." : "Harita açılamadı.") + '<small></small><button type="button">Yeniden dene</button>'; $("small", b).textContent = String(h && h.message || h).slice(0, 120); $("button", b).onclick = () => { b.remove(); bekle(e, f, yazi, yer); }; }); };
+  const yaklas = (e, f) => new IntersectionObserver((l, g) => { if (l[0].isIntersecting) { g.disconnect(); bekle(e, f); } }, { rootMargin: "200% 0px" }).observe(e);
   const hazirla = i => { i.loading = "eager"; return i.decode(); };
   // WebGL ortak: golgelendirici derleme, 4x4 carpim (sutun oncelikli), bakis matrisi
   const prog = (gl, v, f) => { const p = gl.createProgram(); for (const [t, k] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const s = gl.createShader(t); gl.shaderSource(s, "#version 300 es\nprecision highp float;" + k); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s)); gl.attachShader(p, s); } ["k", "n", "u", "b"].forEach((a, i) => gl.bindAttribLocation(p, i, a)); gl.linkProgram(p); const o = {}; for (let i = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i--;) { const a = gl.getActiveUniform(p, i).name; o[a] = gl.getUniformLocation(p, a); } return [p, o]; };
@@ -654,18 +657,22 @@
   /* ---------- Cati gunesi: secilen binanin catisina panel dizilir ---------- */
   const ct = $(".ct");
   if (ct) yaklas(ct, async () => {
-    const D = await veri(ct, "CATI"), tuval = $(".gy-h canvas", ct), c = tuval.getContext("2d"), kayD = $(".ct-d", ct), oD = $("output", ct), ozet = $(".gy-o", ct), not = $(".ct-n", ct), cubuk = $$(".yy-b i", ct);
+    let D = await veri(ct, "CATI_YAKIN", "yakin"); const tuval = $(".gy-h canvas", ct), c = tuval.getContext("2d"), kayD = $(".ct-d", ct), oD = $("output", ct), ozet = $(".gy-o", ct), not = $(".ct-n", ct), cubuk = $$(".yy-b i", ct);
     // olculer uretim/cati_site.py ile aynidir: egim, panel, kenar payi, duz catida sira arasi, yuz esigi
     const EN = D.en, BOY = D.boy, EGIM = 18, DUZ = 10, PEN = 1.13, PBOY = 1.76, KW = .44, KENAR = .5, ARA = .5, ESIK = .8, PAY = 1e-6, AY = ["ocak", "şubat", "mart", "nisan", "mayıs", "haziran", "temmuz", "ağustos", "eylül", "ekim", "kasım", "aralık"];
     const ac = (r, a = 0) => { let x = r[a], y = r[a + 1]; const q = [[x / 10, y / 10]]; for (let i = a + 2; i < r.length; i += 2) { x += r[i]; y += r[i + 1]; q.push([x / 10, y / 10]); } return q; };
     const cizgi = (p, q, kapa) => { p.moveTo(...q[0]); for (let i = 1; i < q.length; i++) p.lineTo(...q[i]); if (kapa) p.closePath(); }, kutu = q => { const x = q.map(a => a[0]), y = q.map(a => a[1]); return [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)]; };
-    const BINA = D.bina.map(r => { const q = ac(r); return { q, k: kutu(q) }; });
+    let BINA, YESIL, DIS, YOL, ADLI; const GOZ = new Map();
     // cizim icin 400 m'lik gozler: yalniz gorunenler boyanir
-    const GOZ = new Map(), goz = (b, k, f) => { const a = Math.floor((k[0] + k[2]) / 800) + "," + Math.floor((k[1] + k[3]) / 800); if (!GOZ.has(a)) GOZ.set(a, { b: new Path2D(), k: [1e9, 1e9, -1e9, -1e9] }); const g = GOZ.get(a); f(g[b]); g.k = [Math.min(g.k[0], k[0]), Math.min(g.k[1], k[1]), Math.max(g.k[2], k[2]), Math.max(g.k[3], k[3])]; };
-    for (const b of BINA) goz("b", b.k, p => cizgi(p, b.q, true));
-    const YESIL = new Path2D(), DIS = new Path2D(), YOL = new Map(), ADLI = []; D.yesil.forEach(r => cizgi(YESIL, ac(r), true)); DIS.rect(0, 0, EN, BOY); D.sinir.forEach(r => cizgi(DIS, ac(r), true));
-    for (const r of D.yol) { const q = ac(r, 2), g = r[0]; if (!YOL.has(g)) YOL.set(g, new Path2D()); cizgi(YOL.get(g), q); if (r[1] >= 0) { let l = 0; const s = q.slice(1).map((p, i) => l += Math.hypot(p[0] - q[i][0], p[1] - q[i][1])), i = s.findIndex(v => v >= l / 2), a = q[i], b = q[i + 1], t = 1 - (s[i] - l / 2) / Math.hypot(b[0] - a[0], b[1] - a[1]); let e = Math.atan2(b[1] - a[1], b[0] - a[0]); if (Math.abs(e) > Math.PI / 2) e += Math.PI; ADLI.push({ ad: D.ad[r[1]], l, e, g, x: karis(a[0], b[0], t), y: karis(a[1], b[1], t) }); } }
-    ADLI.sort((a, b) => b.g - a.g || b.l - a.l);
+    const goz = (b, k, f) => { const a = Math.floor((k[0] + k[2]) / 800) + "," + Math.floor((k[1] + k[3]) / 800); if (!GOZ.has(a)) GOZ.set(a, { b: new Path2D(), k: [1e9, 1e9, -1e9, -1e9] }); const g = GOZ.get(a); f(g[b]); g.k = [Math.min(g.k[0], k[0]), Math.min(g.k[1], k[1]), Math.max(g.k[2], k[2]), Math.max(g.k[3], k[3])]; };
+    const kur = () => {
+      BINA = D.bina.map(r => { const q = ac(r); return { q, k: kutu(q) }; }); GOZ.clear();
+      for (const b of BINA) goz("b", b.k, p => cizgi(p, b.q, true));
+      YESIL = new Path2D(); DIS = new Path2D(); YOL = new Map(); ADLI = []; D.yesil.forEach(r => cizgi(YESIL, ac(r), true)); DIS.rect(0, 0, EN, BOY); D.sinir.forEach(r => cizgi(DIS, ac(r), true));
+      for (const r of D.yol) { const q = ac(r, 2), g = r[0]; if (!YOL.has(g)) YOL.set(g, new Path2D()); cizgi(YOL.get(g), q); if (r[1] >= 0) { let l = 0; const s = q.slice(1).map((p, i) => l += Math.hypot(p[0] - q[i][0], p[1] - q[i][1])), i = s.findIndex(v => v >= l / 2), a = q[i], b = q[i + 1], t = 1 - (s[i] - l / 2) / Math.hypot(b[0] - a[0], b[1] - a[1]); let e = Math.atan2(b[1] - a[1], b[0] - a[0]); if (Math.abs(e) > Math.PI / 2) e += Math.PI; ADLI.push({ ad: D.ad[r[1]], l, e, g, x: karis(a[0], b[0], t), y: karis(a[1], b[1], t) }); } }
+      ADLI.sort((a, b) => b.g - a.g || b.l - a.l);
+    };
+    kur();
 
     // en kucuk alanli cevreleyen dikdortgen
     const dortgen = q => {
@@ -747,7 +754,9 @@
     };
     const olc = () => { W = tuval.clientWidth; H = tuval.clientHeight; if (!W) return; O = Math.min(devicePixelRatio || 1, 2); tuval.width = W * O; tuval.height = H * O; g = odak(); hedef = null; iste(); };
     hesapla(); olc(); new ResizeObserver(olc).observe(tuval); ct.classList.add("hazir");
-    ct.hesap = { BINA, diz, sec, sonuc, ayT, durum: () => ({ g, secili, bicim, dolu }), ayar: (b, d) => { dur(); bicim = b; dolu = d; hesapla(); } }; // denetim icin (uretim/denetim/cati_ekran.py)
+    // once acilistaki binanin cevresi cizildi; 12 mahallenin tamami arkadan gelir, secili bina korunur
+    bekle(ct, async () => { const d = await veri(ct, "CATI"); secili = D.no[secili]; D = d; kur(); iste(); ct.classList.add("tam"); }, "Diğer mahalleler yükleniyor", "kose");
+    ct.hesap = { get BINA() { return BINA; }, diz, sec, sonuc, ayT, durum: () => ({ g, secili, bicim, dolu }), ayar: (b, d) => { dur(); bicim = b; dolu = d; hesapla(); } }; // denetim icin (uretim/denetim/cati_ekran.py)
     // bolum ilk gorundugunde paneller sirayla dizilir
     new IntersectionObserver((l, gz) => { if (!l[0].isIntersecting) return; gz.disconnect(); if (sakin || elle) return; const t0 = performance.now(), adim = t => { if (elle) return; oran = sinir((t - t0 - 300) / 1600); iste(); if (oran < 1) requestAnimationFrame(adim); }; requestAnimationFrame(adim); }, { threshold: .45 }).observe(tuval);
   });
