@@ -84,7 +84,7 @@
     }
     if (vw > 800) for (const e of kayanlar) {
       const [t, h] = yer.get(e), u = (y + vh / 2 - t - h / 2) / vh;
-      if (Math.abs(u) < 1.6) e.style.transform = `translate3d(${e.closest(".parcalar") ? sinir(u, -1, 0) * -vw * e.dataset.kay * 1.1 : 0}px,${-u * vh * Math.abs(e.dataset.kay) * .8}px,0)`;
+      if (Math.abs(u) < 1.6) e.style.transform = `translate3d(0,${-u * vh * Math.abs(e.dataset.kay) * .8}px,0)`;
     }
     { const [t, h] = yer.get(yaklas.parentElement), u = sinir((y + vh - t) / (vh + h)); yaklas.style.transform = `scale(${1.28 - u * .28})`; }
     if (sabitle.matches) {  // sektor paftalari: her pafta bir sure durur, sonra yana gecer
