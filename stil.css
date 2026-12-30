@@ -355,4 +355,12 @@ dialog[open]{opacity:1}@starting-style{dialog[open]{opacity:0}}dialog::backdrop{
 header{grid-template-columns:auto 1fr auto;gap:12px;font-size:15px}#olcek{width:auto;justify-content:center;gap:.6em;font-size:14px}
 #okuyucu[open]{grid-template:auto auto 1fr/1fr}#okuyucu nav{padding:0 12px}#okuyucu nav ol{display:flex;gap:18px;white-space:nowrap}#okuyucu nav button{border:0;padding:.8em 0}.ok-bas{gap:1em;padding:12px;font-size:15px}.ok-bas b{display:none}.ok-no{margin-right:auto}.ok-sayfa{padding:8px}
 }
+/* telefonda etkilesimli bolumler: once baslik ve yazi, sonra harita, hemen altinda cubuk ve dugmeler, en sonda sonuclar */
+@media (max-width:800px){
+.uc{display:flex;flex-direction:column}.su-m,.dp-m,.gy-m,.uc-m{display:contents}
+:is(.su-m,.dp-m,.gy-m,.uc-m)>*{box-sizing:border-box;width:calc(100% - 2*var(--k));margin:16px var(--k) 0!important}
+:is(.su-m,.dp-m,.gy-m,.uc-m)>:is(h2,h2+p,h2+p+p){order:-2}:is(.su-m,.dp-m,.gy-m,.uc-m)>h2{margin-top:20px!important}
+:is(.su-h,.gy-h,.uc-h){order:-1;margin-top:20px}.yy-c{order:0}.yy :is(.gy-o,.yy-b,.gy-not){order:1}
+.su-not,.dp-not,.gy-not{margin-top:24px}.uc-m>.kucuk{margin-bottom:56px!important}
+}
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition-duration:.01ms!important}:root{transition:none}}
