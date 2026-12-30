@@ -4,13 +4,13 @@
   const sinir = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), karis = (a, b, t) => a + (b - a) * t;
 
   // Olculer: yerlesim degisince bir kez okunur, kaydirirken yalniz bu dizilere bakilir
-  const renkler = $$("[data-zemin]"), olcekler = $$("section"), sahneler = $$(".sahne"), kayanlar = $$("[data-kay]"), yaklas = $(".yaklas");
+  const renkler = $$("[data-zemin]"), olcekler = $$("section"), sahneler = $$(".sahne"), yaklas = $(".yaklas");
   const kapak = $(".kapak"), harita = $(".kapak-harita"), kapakAd = $(".kapak-ad"), golge = $(".golge"), cadde = $(".cadde"), serit = $(".cadde-s"), olcum = $$(".cadde-o div").map(e => [...e.children]);
   const yatay = $(".yatay"), yatayR = $(".yatay-r"), yatayD = $(".yatay-d"), yatayAd = $$(".yatay-ad li"), sabitle = matchMedia("(min-width:1001px) and (min-height:600px)"), bas = $("header").offsetHeight;
   let vh = innerHeight, vw = innerWidth, yer = new Map(), son = {}, y = scrollY;
   const olc = () => {
     vh = innerHeight; vw = document.documentElement.clientWidth;
-    for (const e of [...renkler, ...kayanlar, yaklas.parentElement, kapak, cadde, yatay]) {
+    for (const e of [...renkler, yaklas.parentElement, kapak, cadde, yatay]) {
       const t = e.style.transform; e.style.transform = "none";
       const r = e.getBoundingClientRect(); yer.set(e, [r.top + scrollY, r.height]); e.style.transform = t;
     }
@@ -81,10 +81,6 @@
       const p = sinir(y / (kapak.offsetHeight - vh * .6));
       harita.style.transform = `scale(${1 + p * p * 1.5 + p * .35})`; golge.style.opacity = p * .35;
       kapakAd.style.transform = `translateY(${-p * vh * .32}px)`; kapakAd.style.opacity = 1 - sinir((p - .45) * 2.4);
-    }
-    if (vw > 800) for (const e of kayanlar) {
-      const [t, h] = yer.get(e), u = (y + vh / 2 - t - h / 2) / vh;
-      if (Math.abs(u) < 1.6) e.style.transform = `translate3d(0,${-u * vh * Math.abs(e.dataset.kay) * .8}px,0)`;
     }
     { const [t, h] = yer.get(yaklas.parentElement), u = sinir((y + vh - t) / (vh + h)); yaklas.style.transform = `scale(${1.28 - u * .28})`; }
     if (sabitle.matches) {  // sektor paftalari: her pafta bir sure durur, sonra yana gecer
