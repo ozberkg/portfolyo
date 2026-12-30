@@ -1,4 +1,4 @@
-// Etkilesimli bolumler: Bursa su haritasi, Selcuk uc boyutlu modeli, deprem, golge, 15 dakika ve kat cubugu. Veri web_etk.py ile uretilir, bolume yaklasinca yuklenir.
+// Etkilesimli bolumler: Bursa su haritasi, Selcuk uc boyutlu modeli, deprem, golge, 15 dakika, kat cubugu ve yapilasan yerler. Veri web_etk.py ile uretilir, bolume yaklasinca yuklenir.
 (() => {
   const $ = (q, k = document) => k.querySelector(q), $$ = (q, k = document) => [...k.querySelectorAll(q)];
   const sinir = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), karis = (a, b, t) => a + (b - a) * t, yumus = t => t * t * (3 - 2 * t);
@@ -587,5 +587,67 @@
     if (!sakin) { kat = K = ONCE; kayK.value = ONCE; yaz(); } olc(); new ResizeObserver(olc).observe(tuval); kc.classList.add("hazir");
     // bolum ilk gorundugunde kat 5'ten 10'a cikar
     new IntersectionObserver((l, gz) => { if (!l[0].isIntersecting) return; gz.disconnect(); if (sakin) return; const t0 = performance.now(), adim = t => { if (elle) return; const u = sinir((t - t0 - 900) / 4200), k = Math.round(ONCE + 5 * u); if (k !== kat) { kat = k; kayK.value = k; yaz(); iste(); } if (u < 1) requestAnimationFrame(adim); }; requestAnimationFrame(adim); }, { threshold: .45 }).observe(tuval);
+  });
+
+  /* ---------- Bos arazi: 2018-2026 arasinda yapilasan yerler ---------- */
+  const yy = $(".yy");
+  if (yy) yaklas(yy, async () => {
+    const gor = $$(".gy-h img", yy), [D] = await Promise.all([veri(yy, "YAPILASMA"), ...gor.map(hazirla)]), tuval = $(".gy-h canvas", yy), c = tuval.getContext("2d"), kayY = $(".yy-y", yy), oY = $("output", yy), ozet = $(".gy-o", yy), cubuk = $$(".yy-b i", yy), kart = $(".yy-c", yy), ciftler = $$("canvas", kart), not = $(".yy-n", kart);
+    const EN = D.en, BOY = D.boy, ILK = 2018, SON = 2026, EK = { 2019: "da", 2020: "de", 2021: "de", 2022: "de", 2023: "te", 2024: "te", 2025: "te", 2026: "da" };
+    // piksel degeri: 0 isaretsiz, 1 = 2019 ... 8 = 2026
+    const r = new Image(); r.src = "data:image/png;base64," + D.yil; await r.decode();
+    const P = (() => { const s = Object.assign(document.createElement("canvas"), { width: EN, height: BOY }).getContext("2d"); s.drawImage(r, 0, 0); const h = s.getImageData(0, 0, EN, BOY).data; return Uint8Array.from({ length: EN * BOY }, (_, i) => h[i * 4]); })();
+    // kenardan komsu pikseller bir yerdir
+    const no = new Int32Array(EN * BOY).fill(-1), YER = [];
+    for (let b = 0; b < P.length; b++) if (P[b] && no[b] < 0) {
+      const y = { p: [b], n: Array(9).fill(0), x0: EN, y0: BOY, x1: 0, y1: 0 }, k = YER.length; no[b] = k;
+      for (let q = 0; q < y.p.length; q++) { const i = y.p[q], x = i % EN, z = i / EN | 0; y.n[P[i]]++; y.x0 = Math.min(y.x0, x); y.x1 = Math.max(y.x1, x + 1); y.y0 = Math.min(y.y0, z); y.y1 = Math.max(y.y1, z + 1); for (const j of [x ? i - 1 : -1, x < EN - 1 ? i + 1 : -1, i - EN, i + EN]) if (j >= 0 && j < P.length && P[j] && no[j] < 0) { no[j] = k; y.p.push(j); } }
+      YER.push(y);
+    }
+    const top = Array(9).fill(0); for (const y of YER) for (let i = 1; i < 9; i++) top[i] += y.n[i] / 100; const enCok = Math.max(...top);
+    const kenar = y => {
+      if (y.k) return y.k; const p = y.k = new Path2D(), k = no[y.p[0]];
+      for (const i of y.p) { const x = i % EN, z = i / EN | 0; if (!x || no[i - 1] !== k) { p.moveTo(x, z); p.lineTo(x, z + 1); } if (x === EN - 1 || no[i + 1] !== k) { p.moveTo(x + 1, z); p.lineTo(x + 1, z + 1); } if (!z || no[i - EN] !== k) { p.moveTo(x, z); p.lineTo(x + 1, z); } if (z === BOY - 1 || no[i + EN] !== k) { p.moveTo(x, z + 1); p.lineTo(x + 1, z + 1); } }
+      return p;
+    };
+    let W, H, O, g = null, hedef = null, is = 0, Y = SON, zemin = 0, secili = -1, etkin = false, tasindi = 0, elle = false, boyali = 0; const surukle = new Map();
+    // isaretler yalniz yil degisince yeniden boyanir; o yil eklenenler sari
+    const kat = Object.assign(document.createElement("canvas"), { width: EN, height: BOY }), kc = kat.getContext("2d");
+    const boya = () => { if (boyali === Y) return; boyali = Y; const kare = kc.createImageData(EN, BOY), px = new Uint32Array(kare.data.buffer), n = Y - ILK; for (const y of YER) for (const i of y.p) if (P[i] <= n) px[i] = P[i] === n ? 0xFF1FD8FF : 0xFF5A14F0; kc.putImageData(kare, 0, 0); };
+    const yaz = () => { oY.textContent = Y; const t = top.slice(1, Y - ILK + 1).reduce((a, b) => a + b, 0); ozet.innerHTML = `<small>2018’den bu yana yapılaşan yer</small><b>${tr(t)} hektar</b>`; cubuk.forEach((e, i) => { e.style.height = Math.max(3, top[i + 1] / enCok * 100) + "%"; e.parentNode.className = i + 1 === Y - ILK ? "bu" : i + 1 < Y - ILK ? "" : "sonra"; }); $$("[data-z]", yy).forEach(b => b.setAttribute("aria-pressed", +b.dataset.z === zemin)); };
+    const ciz = () => {
+      is = 0; if (!W) return;
+      if (hedef) { const f = sakin ? 1 : .15; for (const k of "xy") g[k] = karis(g[k], hedef[k], f); g.k = Math.exp(karis(Math.log(g.k), Math.log(hedef.k), f)); if (Math.abs(g.k / hedef.k - 1) < .002 && Math.abs(g.x - hedef.x) < .3 && Math.abs(g.y - hedef.y) < .3) { g = hedef; hedef = null; } else iste(); }
+      boya(); c.setTransform(O * g.k, 0, 0, O * g.k, O * (W / 2 - g.x * g.k), O * (H / 2 - g.y * g.k)); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; c.drawImage(gor[zemin], 0, 0, EN, BOY);
+      // yaklastikca boya saydamlasir, alttaki goruntu secilir
+      c.globalAlpha = karis(.88, .42, sinir((g.k - 1.2) / 3)); c.imageSmoothingEnabled = g.k * O < 1.5; c.drawImage(kat, 0, 0); c.globalAlpha = 1;
+      if (secili >= 0) { const p = kenar(YER[secili]); c.lineCap = "square"; c.strokeStyle = "#14120F"; c.lineWidth = 5 / g.k; c.stroke(p); c.strokeStyle = "#fff"; c.lineWidth = 2.5 / g.k; c.stroke(p); }
+      const y = [2000, 1000, 500, 200].find(m => m / 10 * g.k < Math.min(W * .3, 190)) || 100, u = y / 10 * g.k, x0 = 18, y0 = 26, t = y < 1000 ? y + " m" : y / 1000 + " km";
+      c.setTransform(O, 0, 0, O, 0, 0); c.font = "650 13px Archivo, sans-serif"; c.textAlign = "left"; c.lineJoin = "round"; for (const [s, w] of [["#14120F", 5], ["#fff", 2.5]]) { c.strokeStyle = s; c.lineWidth = w; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x0 + u, y0); c.stroke(); } c.strokeStyle = "#14120F"; c.lineWidth = 3; c.strokeText(t, x0, y0 + 19); c.fillStyle = "#fff"; c.fillText(t, x0, y0 + 19);
+    };
+    const iste = () => { if (!is) is = requestAnimationFrame(ciz); };
+    const sec = k => {
+      secili = k; const y = YER[k], m = y.p.length, a = y.n.map((v, i) => v >= m * .2 ? i + ILK : 0).filter(Boolean), i0 = a[0], i1 = a[a.length - 1], b = Math.max(36, (y.x1 - y.x0) * 1.7, (y.y1 - y.y0) * 1.7), x = (y.x0 + y.x1) / 2 - b / 2, z = (y.y0 + y.y1) / 2 - b / 2, n = m / 100;
+      ciftler.forEach((e, i) => { const w = e.width = e.height = Math.round(e.clientWidth * Math.min(devicePixelRatio || 1, 2)) || 320, q = e.getContext("2d"), f = w / b; q.setTransform(f, 0, 0, f, -x * f, -z * f); q.imageSmoothingQuality = "high"; q.drawImage(gor[i], 0, 0, EN, BOY); q.strokeStyle = "#fff"; q.lineWidth = 2.2 * w / 300 / f; q.lineCap = "square"; q.stroke(kenar(y)); });
+      not.innerHTML = `<b>${i0 === i1 ? `${i0}’${EK[i0]}` : `${i0}–${i1} arasında`} yapılaştı,</b> ${n < 10 ? tr(n, 1) : tr(n)} hektar`; iste();
+    };
+    const enAz = () => Math.max(W / EN, H / BOY), EN_YAKIN = 6, icinde = t => { const px = W / 2 / t.k, py = H / 2 / t.k; return { k: t.k, x: sinir(t.x, px, EN - px), y: sinir(t.y, py, BOY - py) }; };
+    const yakinlas = (f, e) => { const t = hedef || g, k = sinir(t.k * f, enAz(), EN_YAKIN), q = tuval.getBoundingClientRect(), sx = e ? e.clientX - q.left - W / 2 : 0, sy = e ? e.clientY - q.top - H / 2 : 0; hedef = icinde({ k, x: t.x + sx / t.k - sx / k, y: t.y + sy / t.k - sy / k }); iste(); };
+    const yil = v => { Y = v; kayY.value = v; kayY.setAttribute("aria-valuetext", v); yaz(); iste(); };
+    kayY.oninput = () => { elle = true; yil(+kayY.value); }; $$("[data-z]", yy).forEach(b => b.onclick = () => { zemin = +b.dataset.z; yaz(); iste(); }); $$("[data-y]", yy).forEach(b => b.onclick = () => yakinlas(b.dataset.y > 0 ? 1.7 : 1 / 1.7));
+    tuval.addEventListener("wheel", e => { if (!etkin && !e.ctrlKey) return; e.preventDefault(); yakinlas(Math.exp(-sinir(e.deltaY, -160, 160) * .0026), e); }, { passive: false });
+    tuval.onpointerdown = e => { etkin = true; if (!surukle.size) tasindi = 0; tuval.setPointerCapture(e.pointerId); surukle.set(e.pointerId, e); }; tuval.onpointerup = tuval.onpointercancel = e => { surukle.delete(e.pointerId); }; tuval.onpointerleave = () => { etkin = false; };
+    tuval.onpointermove = e => { const o = surukle.get(e.pointerId); if (!o) return; const dx = e.clientX - o.clientX, dy = e.clientY - o.clientY, n = surukle.size; tasindi += Math.hypot(dx, dy); if (tasindi < 5) return; let k = g.k; if (n > 1) { const d = [...surukle].find(([i]) => i !== e.pointerId)[1]; k = sinir(k * Math.hypot(e.clientX - d.clientX, e.clientY - d.clientY) / Math.max(1, Math.hypot(o.clientX - d.clientX, o.clientY - d.clientY)), enAz(), EN_YAKIN); } hedef = null; g = icinde({ k, x: g.x - dx / n / k, y: g.y - dy / n / k }); surukle.set(e.pointerId, e); iste(); };
+    // parmakla isabet kolay olsun diye 14 ekran pikseli icindeki en yakin isaret secilir
+    tuval.onclick = e => {
+      if (tasindi >= 5) return; elle = true; const q = tuval.getBoundingClientRect(), x = (e.clientX - q.left - W / 2) / g.k + g.x, y = (e.clientY - q.top - H / 2) / g.k + g.y, R = 14 / g.k; let en = R, k = -1;
+      for (let j = Math.max(0, Math.floor(y - R)); j <= Math.min(BOY - 1, y + R); j++) for (let i = Math.max(0, Math.floor(x - R)); i <= Math.min(EN - 1, x + R); i++) { const n = j * EN + i, d = Math.hypot(Math.max(i - x, 0, x - i - 1), Math.max(j - y, 0, y - j - 1)); if (no[n] >= 0 && P[n] <= Y - ILK && d < en) { en = d; k = no[n]; } }
+      if (k >= 0) sec(k);
+    };
+    const olc = () => { W = tuval.clientWidth; H = tuval.clientHeight; if (!W) return; O = Math.min(devicePixelRatio || 1, 2); tuval.width = W * O; tuval.height = H * O; g = icinde({ k: enAz(), x: D.bas[0], y: D.bas[1] }); hedef = null; if (secili >= 0) sec(secili); iste(); };
+    yaz(); olc(); yy.classList.add("hazir"); sec(no[D.bas[1] * EN + D.bas[0]]); new ResizeObserver(olc).observe(tuval);
+    yy.hesap = { YER, top, sec, yil, no }; // denetim icin (uretim/denetim/uydu_ekran.py)
+    // bolum ilk gorundugunde yillar 2018'den 2026'ya ilerler
+    new IntersectionObserver((l, gz) => { if (!l[0].isIntersecting) return; gz.disconnect(); if (sakin || elle) return; const t0 = performance.now(), adim = t => { if (elle) return; const v = Math.round(sinir(ILK + (t - t0 - 500) / 480, ILK, SON)); if (v !== Y) yil(v); if (v < SON) requestAnimationFrame(adim); }; requestAnimationFrame(adim); }, { threshold: .45 }).observe(tuval);
   });
 })();
