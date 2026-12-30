@@ -1,4 +1,4 @@
-// Etkilesimli bolumler: Bursa su haritasi, Selcuk uc boyutlu modeli, deprem, golge, 15 dakika, kat cubugu ve yapilasan yerler. Veri web_etk.py ile uretilir, bolume yaklasinca yuklenir.
+// Etkilesimli bolumler: Bursa su haritasi, Selcuk uc boyutlu modeli, deprem, golge, 15 dakika, kat cubugu, yapilasan yerler ve cati gunesi. Veri web_etk.py ile uretilir, bolume yaklasinca yuklenir.
 (() => {
   const $ = (q, k = document) => k.querySelector(q), $$ = (q, k = document) => [...k.querySelectorAll(q)];
   const sinir = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), karis = (a, b, t) => a + (b - a) * t, yumus = t => t * t * (3 - 2 * t);
@@ -649,5 +649,106 @@
     yy.hesap = { YER, top, sec, yil, no }; // denetim icin (uretim/denetim/uydu_ekran.py)
     // bolum ilk gorundugunde yillar 2018'den 2026'ya ilerler
     new IntersectionObserver((l, gz) => { if (!l[0].isIntersecting) return; gz.disconnect(); if (sakin || elle) return; const t0 = performance.now(), adim = t => { if (elle) return; const v = Math.round(sinir(ILK + (t - t0 - 500) / 480, ILK, SON)); if (v !== Y) yil(v); if (v < SON) requestAnimationFrame(adim); }; requestAnimationFrame(adim); }, { threshold: .45 }).observe(tuval);
+  });
+
+  /* ---------- Cati gunesi: secilen binanin catisina panel dizilir ---------- */
+  const ct = $(".ct");
+  if (ct) yaklas(ct, async () => {
+    const D = await veri(ct, "CATI"), tuval = $(".gy-h canvas", ct), c = tuval.getContext("2d"), kayD = $(".ct-d", ct), oD = $("output", ct), ozet = $(".gy-o", ct), not = $(".ct-n", ct), cubuk = $$(".yy-b i", ct);
+    // olculer uretim/cati_site.py ile aynidir: egim, panel, kenar payi, duz catida sira arasi, yuz esigi
+    const EN = D.en, BOY = D.boy, EGIM = 18, DUZ = 10, PEN = 1.13, PBOY = 1.76, KW = .44, KENAR = .5, ARA = .5, ESIK = .8, PAY = 1e-6, AY = ["ocak", "şubat", "mart", "nisan", "mayıs", "haziran", "temmuz", "ağustos", "eylül", "ekim", "kasım", "aralık"];
+    const ac = (r, a = 0) => { let x = r[a], y = r[a + 1]; const q = [[x / 10, y / 10]]; for (let i = a + 2; i < r.length; i += 2) { x += r[i]; y += r[i + 1]; q.push([x / 10, y / 10]); } return q; };
+    const cizgi = (p, q, kapa) => { p.moveTo(...q[0]); for (let i = 1; i < q.length; i++) p.lineTo(...q[i]); if (kapa) p.closePath(); }, kutu = q => { const x = q.map(a => a[0]), y = q.map(a => a[1]); return [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)]; };
+    const BINA = D.bina.map(r => { const q = ac(r); return { q, k: kutu(q) }; });
+    // cizim icin 400 m'lik gozler: yalniz gorunenler boyanir
+    const GOZ = new Map(), goz = (b, k, f) => { const a = Math.floor((k[0] + k[2]) / 800) + "," + Math.floor((k[1] + k[3]) / 800); if (!GOZ.has(a)) GOZ.set(a, { b: new Path2D(), k: [1e9, 1e9, -1e9, -1e9] }); const g = GOZ.get(a); f(g[b]); g.k = [Math.min(g.k[0], k[0]), Math.min(g.k[1], k[1]), Math.max(g.k[2], k[2]), Math.max(g.k[3], k[3])]; };
+    for (const b of BINA) goz("b", b.k, p => cizgi(p, b.q, true));
+    const YESIL = new Path2D(), DIS = new Path2D(), YOL = new Map(), ADLI = []; D.yesil.forEach(r => cizgi(YESIL, ac(r), true)); DIS.rect(0, 0, EN, BOY); D.sinir.forEach(r => cizgi(DIS, ac(r), true));
+    for (const r of D.yol) { const q = ac(r, 2), g = r[0]; if (!YOL.has(g)) YOL.set(g, new Path2D()); cizgi(YOL.get(g), q); if (r[1] >= 0) { let l = 0; const s = q.slice(1).map((p, i) => l += Math.hypot(p[0] - q[i][0], p[1] - q[i][1])), i = s.findIndex(v => v >= l / 2), a = q[i], b = q[i + 1], t = 1 - (s[i] - l / 2) / Math.hypot(b[0] - a[0], b[1] - a[1]); let e = Math.atan2(b[1] - a[1], b[0] - a[0]); if (Math.abs(e) > Math.PI / 2) e += Math.PI; ADLI.push({ ad: D.ad[r[1]], l, e, g, x: karis(a[0], b[0], t), y: karis(a[1], b[1], t) }); } }
+    ADLI.sort((a, b) => b.g - a.g || b.l - a.l);
+
+    // en kucuk alanli cevreleyen dikdortgen
+    const dortgen = q => {
+      const s = [...q].sort((a, b) => a[0] - b[0] || a[1] - b[1]), yari = l => { const o = []; for (const p of l) { while (o.length > 1 && (o[o.length - 1][0] - o[o.length - 2][0]) * (p[1] - o[o.length - 2][1]) - (o[o.length - 1][1] - o[o.length - 2][1]) * (p[0] - o[o.length - 2][0]) <= 0) o.pop(); o.push(p); } return o.slice(0, -1); }, h = [...yari(s), ...yari([...s].reverse())]; let en = null;
+      h.forEach((a, i) => { const b = h[(i + 1) % h.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], w = [-u[1], u[0]], U = h.map(p => p[0] * u[0] + p[1] * u[1]), V = h.map(p => p[0] * w[0] + p[1] * w[1]), u0 = Math.min(...U), v0 = Math.min(...V), L = Math.max(...U) - u0, B = Math.max(...V) - v0; if (!en || L * B < en.a - 1e-9) en = { a: L * B, u, w, L, B, o: [u0 * u[0] + v0 * w[0], u0 * u[1] + v0 * w[1]] }; });
+      return en.L >= en.B ? en : { a: en.a, u: en.w, w: [-en.u[0], -en.u[1]], L: en.B, B: en.L, o: [en.o[0] + en.u[0] * en.L, en.o[1] + en.u[1] * en.L] };
+    };
+    const yonu = n => (Math.atan2(n[0], -n[1]) * 180 / Math.PI + 360) % 360, eksi = n => [-n[0], -n[1]];
+    const yuzler = (q, bicim) => {
+      const { o, u, w, L, B } = dortgen(q), P = (a, b) => [o[0] + u[0] * a + w[0] * b, o[1] + u[1] * a + w[1] * b], k = [P(0, 0), P(L, 0), P(L, B), P(0, B)];
+      if (bicim === "duz") { const n = [eksi(w), w, u, eksi(u)].reduce((a, b) => { const x = +Math.abs(yonu(a) - 180).toFixed(6), y = +Math.abs(yonu(b) - 180).toFixed(6); return y < x || y === x && yonu(b) < yonu(a) ? b : a; }); return [{ p: k, n }]; }
+      const d = bicim === "kirma" ? B / 2 : 0, a = P(d, B / 2), b = P(L - d, B / 2), y = [{ p: [k[0], k[1], b, a], n: eksi(w) }, { p: [k[2], k[3], a, b], n: w }]; if (d) y.push({ p: [k[1], k[2], b], n: u }, { p: [k[3], k[0], a], n: eksi(u) }); return y;
+    };
+    const ayT = {}; for (const e in D.ay) ayT[e] = D.ay[e].map(a => a.reduce((x, y) => x + y, 0));
+    const aylik = (e, y) => { const i = Math.floor(y / 15) % 24, t = y / 15 - Math.floor(y / 15), a = D.ay[e][i], b = D.ay[e][(i + 1) % 24]; return a.map((v, j) => karis(v, b[j], t)); };
+    // dikdortgenin (s, u ekseninde) bir dogru parcasina uzakligi
+    const uzak = (r, a, b) => {
+      let t0 = 0, t1 = 1; const d = [b[0] - a[0], b[1] - a[1]]; let kes = true;
+      for (const [p, q] of [[-d[0], a[0] - r[0]], [d[0], r[2] - a[0]], [-d[1], a[1] - r[1]], [d[1], r[3] - a[1]]]) { if (!p) { if (q < 0) kes = false; } else if (p < 0) t0 = Math.max(t0, q / p); else t1 = Math.min(t1, q / p); } if (kes && t0 <= t1) return 0;
+      const l = d[0] * d[0] + d[1] * d[1]; let en = 1e9; for (const p of [a, b]) en = Math.min(en, Math.hypot(Math.max(r[0] - p[0], 0, p[0] - r[2]), Math.max(r[1] - p[1], 0, p[1] - r[3])));
+      for (const x of [r[0], r[2]]) for (const y of [r[1], r[3]]) { const t = l ? sinir(((x - a[0]) * d[0] + (y - a[1]) * d[1]) / l) : 0; en = Math.min(en, Math.hypot(a[0] + d[0] * t - x, a[1] + d[1] * t - y)); } return en;
+    };
+    const icte = (q, x, y) => { let i = false; for (let a = 0, b = q.length - 1; a < q.length; b = a++) if (q[a][1] > y !== q[b][1] > y && x < (q[b][0] - q[a][0]) * (y - q[a][1]) / (q[b][1] - q[a][1]) + q[a][0]) i = !i; return i; };
+    const diz = (q, bicim) => {
+      const eg = bicim === "duz" ? DUZ : EGIM, enb = Math.max(...ayT[eg]);
+      return yuzler(q, bicim).map(({ p, n }) => {
+        const yon = yonu(n), a = aylik(eg, yon), top = a.reduce((x, y) => x + y, 0), yuz = { p, n, yon, ay: a, top, panel: [] }; if (top < ESIK * enb) return yuz;
+        const u = [n[1], -n[0]], T = z => z.map(v => [v[0] * n[0] + v[1] * n[1], v[0] * u[0] + v[1] * u[1]]), f = T(p), k = T(q), [s0, u0, s1, u1] = kutu(f), sk = alan(p) > 1500 ? 1 : 4, kes = Math.cos(eg * Math.PI / 180);
+        const uygun = r => { for (const z of [f, k]) { if (!icte(z, (r[0] + r[2]) / 2, (r[1] + r[3]) / 2)) return false; for (let i = 0; i < z.length; i++) if (uzak(r, z[i], z[(i + 1) % z.length]) < KENAR - PAY) return false; } return true; };
+        for (const [x, b] of bicim === "duz" ? [[PEN, PBOY]] : [[PBOY, PEN], [PEN, PBOY]]) { const e = x * kes, ad = e + (bicim === "duz" ? ARA : 0); for (let i = 0; i < sk; i++) for (let j = 0; j < sk; j++) { const l = []; for (let s = s1 - KENAR - e - i * ad / 4; s > s0; s -= ad) for (let v = u0 + KENAR + j * b / 4; v < u1; v += b) { const r = [s, v, s + e, v + b]; if (uygun(r)) l.push(r); } if (l.length > yuz.panel.length) yuz.panel = l; } }
+        yuz.panel = yuz.panel.map(r => [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]].map(([s, v]) => [s * n[0] + v * u[0], s * n[1] + v * u[1]])); return yuz;
+      });
+    };
+    const alan = q => Math.abs(q.reduce((t, a, i) => { const b = q[(i + 1) % q.length]; return t + a[0] * b[1] - b[0] * a[1]; }, 0)) / 2;
+
+    let W, H, O, g = null, hedef = null, is = 0, secili = D.bas, bicim = "kirma", dolu = .3, Y = [], oran = 1, etkin = false, tasindi = 0, elle = false; const surukle = new Map();
+    // dolu alan mahyadan baslayarak dusulur; paneller sacaktan yukari siralidir
+    const kalan = y => Math.round(y.panel.length * (1 - dolu));
+    const sonuc = () => { const a = Array(12).fill(0); let n = 0; for (const y of Y) { const k = kalan(y); n += k; y.ay.forEach((v, i) => a[i] += v * k * KW); } return { n, a, top: a.reduce((x, y) => x + y, 0) }; };
+    const yuv = (x, b) => tr(Math.round(x / b) * b);
+    const yaz = () => {
+      const r = sonuc(), b = Math.max(...r.a, 1), z = r.a.indexOf(Math.max(...r.a)), m = r.a.indexOf(Math.min(...r.a)); oD.textContent = "%" + Math.round(dolu * 100); kayD.setAttribute("aria-valuetext", oD.textContent);
+      ozet.innerHTML = `<small>Yılda üretilebilecek elektrik</small><b>${r.n ? yuv(r.top, 100) + " kWh" : "Panel sığmıyor"}</b>`;
+      not.innerHTML = `<b>${tr(r.n)} panel, ${tr(r.n * KW, 1)} kW.</b> Taban ${tr(alan(BINA[secili].q))} m².` + (r.n ? ` En çok ${AY[z]} ayında ${yuv(r.a[z], 10)}, en az ${AY[m]} ayında ${yuv(r.a[m], 10)} kWh.` : "");
+      cubuk.forEach((e, i) => { e.style.height = Math.max(2, r.a[i] / b * 100) + "%"; }); $$("[data-c]", ct).forEach(e => e.setAttribute("aria-pressed", e.dataset.c === bicim));
+    };
+    const hesapla = () => { Y = diz(BINA[secili].q, bicim); yaz(); iste(); };
+    const ciz = () => {
+      is = 0; if (!W) return;
+      if (hedef) { const f = sakin ? 1 : .15; for (const k of "xy") g[k] = karis(g[k], hedef[k], f); g.k = Math.exp(karis(Math.log(g.k), Math.log(hedef.k), f)); if (Math.abs(g.k / hedef.k - 1) < .002 && Math.abs(g.x - hedef.x) * g.k < .5 && Math.abs(g.y - hedef.y) * g.k < .5) { g = hedef; hedef = null; } else iste(); }
+      const px = 1 / g.k, G = [g.x - W / 2 * px, g.y - H / 2 * px, g.x + W / 2 * px, g.y + H / 2 * px], gorunur = k => k[0] < G[2] && k[2] > G[0] && k[1] < G[3] && k[3] > G[1];
+      c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = "#EFE9DE"; c.fillRect(0, 0, tuval.width, tuval.height); c.setTransform(O * g.k, 0, 0, O * g.k, O * (W / 2 - g.x * g.k), O * (H / 2 - g.y * g.k)); c.lineCap = c.lineJoin = "round";
+      c.fillStyle = "#D3DEBF"; c.fill(YESIL); for (const [r, ek] of [["#CFC4B2", 1.6], ["#FFFFFF", 0]]) for (const [w, p] of YOL) { if (w < 5 && g.k < .8 || w < 8 && g.k < .3) continue; c.strokeStyle = r; c.lineWidth = Math.max(w, 1.4 * px) + ek * px; c.stroke(p); }
+      c.fillStyle = "#B9AC99"; c.strokeStyle = "#94866F"; c.lineWidth = px; for (const z of GOZ.values()) if (gorunur(z.k)) { c.fill(z.b); if (g.k > 1.2) c.stroke(z.b); }
+      c.fillStyle = "#EFE9DEB0"; c.fill(DIS, "evenodd");
+      const S = BINA[secili], T = new Path2D(); cizgi(T, S.q, true); c.save(); c.clip(T); for (const y of Y) { const p = new Path2D(); cizgi(p, y.p, true); c.fillStyle = y.panel.length ? "#D9724A" : "#9A5B45"; c.fill(p); c.strokeStyle = "#FBE9DD"; c.lineWidth = Math.min(.35, 1.6 * px); c.stroke(p); } c.restore();
+      for (const y of Y) { const n = Math.round(kalan(y) * oran); c.fillStyle = "#1F4FA3"; c.strokeStyle = "#DCE6FA"; c.lineWidth = Math.min(.1, px); for (const p of y.panel.slice(0, n)) { const q = new Path2D(); cizgi(q, p, true); c.fill(q); c.stroke(q); } }
+      c.strokeStyle = "#14120F"; c.lineWidth = 2.6 * px; c.stroke(T);
+      c.setTransform(O, 0, 0, O, 0, 0); c.textAlign = "center"; c.textBaseline = "middle"; const E = (x, y) => [(x - g.x) * g.k + W / 2, (y - g.y) * g.k + H / 2], yazi = (t, r) => { c.lineWidth = 4; c.strokeStyle = "#FFFFFFE6"; c.strokeText(t, 0, 0); c.fillStyle = r; c.fillText(t, 0, 0); };
+      if (g.k < 1.3) { const n = sinir(W * .012, 12, 17); c.font = `650 ${n}px Archivo, sans-serif`; for (const [t, x, y] of D.mah) { const [u, v] = E(x / 10, y / 10), w = c.measureText(t).width / 2; if (u - w < 4 || u + w > W - 4 || v < 14 || v > H - 14) continue; c.setTransform(O, 0, 0, O, O * u, O * v); yazi(t, "#3B352B"); } }
+      else { const yer = []; c.font = "600 12.5px Archivo, sans-serif"; const [sx, sy] = E((S.k[0] + S.k[2]) / 2, (S.k[1] + S.k[3]) / 2); yer.push([sx, sy, Math.hypot(S.k[2] - S.k[0], S.k[3] - S.k[1]) / 2 * g.k * .85]); for (const a of ADLI) { if (a.x < G[0] || a.x > G[2] || a.y < G[1] || a.y > G[3]) continue; const w = c.measureText(a.ad).width / 2; if (a.l * g.k < w * 2.1) continue; const [u, v] = E(a.x, a.y); if (u < w * .6 || u > W - w * .6 || yer.some(q => Math.hypot(q[0] - u, q[1] - v) < q[2] + w * .8 + (q[3] === a.ad ? 220 : 0))) continue; yer.push([u, v, w * .8, a.ad]); const s = Math.cos(a.e), i = Math.sin(a.e); c.setTransform(O * s, O * i, -O * i, O * s, O * u, O * v); yazi(a.ad, "#4A4338"); } }
+      c.setTransform(O, 0, 0, O, 0, 0); const m = [1000, 500, 200, 100, 50, 20, 10].find(m => m * g.k < Math.min(W * .3, 170)) || 5, u = m * g.k, x0 = 18, y0 = 26, t = m < 1000 ? m + " m" : "1 km"; c.font = "650 13px Archivo, sans-serif"; c.textAlign = "left"; c.lineCap = "butt"; c.strokeStyle = "#14120F"; c.lineWidth = 2.5; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x0 + u, y0); c.stroke(); c.lineWidth = 3; c.strokeStyle = "#FFFFFFE6"; c.strokeText(t + ", kuzey yukarıda", x0, y0 + 17); c.fillStyle = "#14120F"; c.fillText(t + ", kuzey yukarıda", x0, y0 + 17);
+    };
+    const iste = () => { if (!is) is = requestAnimationFrame(ciz); };
+    const EN_YAKIN = 14, enAz = () => Math.max(W / EN, H / BOY), icinde = t => { const px = W / 2 / t.k, py = H / 2 / t.k; return { k: t.k, x: sinir(t.x, px, EN - px), y: sinir(t.y, py, BOY - py) }; };
+    // alt nota binmesin diye secilen bina ortanin biraz ustune alinir
+    const odak = () => { const k = BINA[secili].k, z = sinir(Math.min(W, H) * .36 / Math.max(k[2] - k[0], k[3] - k[1]), 2, 7.5); return icinde({ k: z, x: (k[0] + k[2]) / 2, y: (k[1] + k[3]) / 2 + (W < 600 ? 0 : H * .08) / z }); };
+    const yakinlas = (f, e) => { const t = hedef || g, k = sinir(t.k * f, enAz(), EN_YAKIN), q = tuval.getBoundingClientRect(), sx = e ? e.clientX - q.left - W / 2 : 0, sy = e ? e.clientY - q.top - H / 2 : 0; hedef = icinde({ k, x: t.x + sx / t.k - sx / k, y: t.y + sy / t.k - sy / k }); iste(); };
+    const dur = () => { elle = true; oran = 1; };
+    $$("[data-c]", ct).forEach(b => b.onclick = () => { dur(); bicim = b.dataset.c; hesapla(); }); kayD.oninput = () => { dur(); dolu = kayD.value / 100; yaz(); iste(); }; $$("[data-y]", ct).forEach(b => b.onclick = () => yakinlas(b.dataset.y > 0 ? 1.7 : 1 / 1.7));
+    tuval.addEventListener("wheel", e => { if (!etkin && !e.ctrlKey) return; e.preventDefault(); yakinlas(Math.exp(-sinir(e.deltaY, -160, 160) * .0026), e); }, { passive: false });
+    tuval.onpointerdown = e => { etkin = true; if (!surukle.size) tasindi = 0; tuval.setPointerCapture(e.pointerId); surukle.set(e.pointerId, e); }; tuval.onpointerup = tuval.onpointercancel = e => { surukle.delete(e.pointerId); }; tuval.onpointerleave = () => { etkin = false; };
+    tuval.onpointermove = e => { const o = surukle.get(e.pointerId); if (!o) return; const dx = e.clientX - o.clientX, dy = e.clientY - o.clientY, n = surukle.size; tasindi += Math.hypot(dx, dy); if (tasindi < 5) return; let k = g.k; if (n > 1) { const d = [...surukle].find(([i]) => i !== e.pointerId)[1]; k = sinir(k * Math.hypot(e.clientX - d.clientX, e.clientY - d.clientY) / Math.max(1, Math.hypot(o.clientX - d.clientX, o.clientY - d.clientY)), enAz(), EN_YAKIN); } hedef = null; g = icinde({ k, x: g.x - dx / n / k, y: g.y - dy / n / k }); surukle.set(e.pointerId, e); iste(); };
+    const sec = i => { secili = i; hesapla(); if (g.k < 3) { hedef = odak(); iste(); } };
+    // icine dokunulan bina, yoksa 14 ekran pikseli icindeki en yakini
+    tuval.onclick = e => {
+      if (tasindi >= 5) return; const q = tuval.getBoundingClientRect(), x = (e.clientX - q.left - W / 2) / g.k + g.x, y = (e.clientY - q.top - H / 2) / g.k + g.y, R = 14 / g.k; let en = R, s = -1;
+      BINA.forEach(({ q, k }, i) => { if (x < k[0] - R || x > k[2] + R || y < k[1] - R || y > k[3] + R) return; let d = 0; if (!icte(q, x, y)) { d = 1e9; q.forEach((a, j) => { d = Math.min(d, uzak([x, y, x, y], a, q[(j + 1) % q.length])); }); } if (d < en) { en = d; s = i; } }); if (s >= 0) { dur(); sec(s); }
+    };
+    const olc = () => { W = tuval.clientWidth; H = tuval.clientHeight; if (!W) return; O = Math.min(devicePixelRatio || 1, 2); tuval.width = W * O; tuval.height = H * O; g = odak(); hedef = null; iste(); };
+    hesapla(); olc(); new ResizeObserver(olc).observe(tuval); ct.classList.add("hazir");
+    ct.hesap = { BINA, diz, sec, sonuc, ayT, durum: () => ({ g, secili, bicim, dolu }), ayar: (b, d) => { dur(); bicim = b; dolu = d; hesapla(); } }; // denetim icin (uretim/denetim/cati_ekran.py)
+    // bolum ilk gorundugunde paneller sirayla dizilir
+    new IntersectionObserver((l, gz) => { if (!l[0].isIntersecting) return; gz.disconnect(); if (sakin || elle) return; const t0 = performance.now(), adim = t => { if (elle) return; oran = sinir((t - t0 - 300) / 1600); iste(); if (oran < 1) requestAnimationFrame(adim); }; requestAnimationFrame(adim); }, { threshold: .45 }).observe(tuval);
   });
 })();
